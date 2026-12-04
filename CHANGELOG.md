@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Bug Fixes
 
 - (iOS) Replacing or clearing a background image now cancels the previous load. Pending loads are also cancelled when the component is deallocated.
+- (iOS) Fixed a UIKit crash caused by a nested layout pass during horizontal List cell creation. RTL lists align to the logical start on the next layout pass after their content size changes.
 
 ---
 

@@ -28,6 +28,7 @@ English | [中文](README.zh-CN.md)
 
 - (iOS) Background images now use the shared `ImageLoader`, so host loaders can apply their caching and cropping policies. Local assets and files require loader support.
 - (iOS) Replacing or clearing a background image or deallocating its component cancels the pending load.
+- (iOS) Fixed a crash when laying out cells in horizontal Lists.
 
 ---
 
