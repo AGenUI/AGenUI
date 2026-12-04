@@ -272,12 +272,9 @@ private  class HorizontalCollectionView: UICollectionView, UICollectionViewDeleg
 
     /// True while addHorizontalChild runs its synchronous refresh pass:
     /// reloadData → cell attach writes child.frame → the onFrameChange
-    /// handler fires nested inside this pass. The outer alignToLogicalStart
-    /// right after the refresh already re-anchors with the final contentSize,
-    /// so the handler skips its own forced relayout to avoid a nested
-    /// layoutIfNeeded and a doubled (stale-contentSize) offset write. Only
-    /// this call site sets the flag — the direction-flip path relies on the
-    /// handler's own re-anchor and must keep it.
+    /// handler fires nested inside this pass. The outer refresh already
+    /// invalidates and re-prepares the layout and re-anchors with the final
+    /// contentSize, so the handler skips its own redundant invalidateLayout.
     private var isRefreshingHorizontalLayout = false
 
     /// Geometry snapshot from the last layoutSubviews re-anchor pass.
@@ -406,14 +403,17 @@ private  class HorizontalCollectionView: UICollectionView, UICollectionViewDeleg
             child.frame = CGRect(origin: .zero, size: newFrame.size)
             self.isResettingChildOrigins = false
             // Nested inside addHorizontalChild's refresh (reloadData → attach
-            // → frame reset): the outer refresh + alignToLogicalStart below
-            // already relayout and re-anchor with the final contentSize.
+            // → frame reset): the outer refresh already re-prepares the layout.
             guard !self.isRefreshingHorizontalLayout else { return }
+            // Mark dirty only — never flush synchronously here. This callback
+            // can fire mid-cellForItemAt (attach resets a non-zero Yoga origin
+            // → frame setter → onFrameChange), and a flush re-enters the layout
+            // pass while the dequeued cell is still unreturned, tripping
+            // UIKit's "expected dequeued view to be returned" assertion
+            // (crash on iOS 26.4 / 17.05.2.2010). RTL re-anchor is owned by
+            // layoutSubviews' geometry snapshot, which fires on the next pass
+            // once contentSize changed.
             collectionViewLayout.invalidateLayout()
-            // Synchronous relayout so contentSize reflects the new frame, then
-            // re-anchor to the logical start edge.
-            layoutIfNeeded()
-            alignToLogicalStart()
         }
         isRefreshingHorizontalLayout = true
         refreshHorizontalLayout()
