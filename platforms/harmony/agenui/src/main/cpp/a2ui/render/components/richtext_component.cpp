@@ -214,10 +214,8 @@ void RichTextComponent::createImageSpanNode(ArkUI_NodeHandle spanHandle, const v
 void RichTextComponent::createTextSpanNode(ArkUI_NodeHandle spanHandle, const void* spanData) {
     auto* span = static_cast<const a2ui::Html::Span*>(spanData);
 
-    {
-        ArkUI_AttributeItem familyItem = {nullptr, 0, harmonyDefaultFontFamily().c_str(), nullptr};
-        g_nodeAPI->setAttribute(spanHandle, NODE_FONT_FAMILY, &familyItem);
-    }
+    // Leave NODE_FONT_FAMILY unset by default so Span inherits from the parent
+    // or follows the system default / theme font .
 
     ArkUI_AttributeItem textItem = {nullptr, 0, span->_text.c_str(), nullptr};
     g_nodeAPI->setAttribute(spanHandle, NODE_SPAN_CONTENT, &textItem);
@@ -245,7 +243,10 @@ void RichTextComponent::createTextSpanNode(ArkUI_NodeHandle spanHandle, const vo
                         }
                     } else if (kv.first == "face") {
                         const std::string fontFamily = normalizeHarmonyFontFamily(kv.second);
-                        ArkUI_AttributeItem faceItem = {nullptr, 0, fontFamily.c_str(), nullptr};
+                        const char* family = fontFamily.empty()
+                            ? harmonyThemeFontFamily()
+                            : fontFamily.c_str();
+                        ArkUI_AttributeItem faceItem = {nullptr, 0, family, nullptr};
                         g_nodeAPI->setAttribute(spanHandle, NODE_FONT_FAMILY, &faceItem);
                     } else if (kv.first == "font-weight") {
                         int32_t weight = font_weight::mapStringToArkUIFontWeight(kv.second);
@@ -300,7 +301,10 @@ void RichTextComponent::createTextSpanNode(ArkUI_NodeHandle spanHandle, const vo
                         href = kv.second;
                     } else if (kv.first == "face") {
                         const std::string fontFamily = normalizeHarmonyFontFamily(kv.second);
-                        ArkUI_AttributeItem faceItem = {nullptr, 0, fontFamily.c_str(), nullptr};
+                        const char* family = fontFamily.empty()
+                            ? harmonyThemeFontFamily()
+                            : fontFamily.c_str();
+                        ArkUI_AttributeItem faceItem = {nullptr, 0, family, nullptr};
                         g_nodeAPI->setAttribute(spanHandle, NODE_FONT_FAMILY, &faceItem);
                     }
                 }
@@ -446,10 +450,15 @@ void RichTextComponent::applyStyles(const nlohmann::json& properties) {
         g_nodeAPI->setAttribute(m_nodeHandle, NODE_FONT_COLOR, &colorItem);
     }
 
-    if (styles.find("font-family") != styles.end() && styles["font-family"].is_string()) {
-        A2UITextNode(m_nodeHandle).setFontFamily(styles["font-family"].get<std::string>());
-    } else if (styles.find("fontFamily") != styles.end() && styles["fontFamily"].is_string()) {
-        A2UITextNode(m_nodeHandle).setFontFamily(styles["fontFamily"].get<std::string>());
+    // Always sync font-family on update so "system" or null resets to system font.
+    {
+        std::string fontFamily;
+        if (styles.find("font-family") != styles.end() && styles["font-family"].is_string()) {
+            fontFamily = styles["font-family"].get<std::string>();
+        } else if (styles.find("fontFamily") != styles.end() && styles["fontFamily"].is_string()) {
+            fontFamily = styles["fontFamily"].get<std::string>();
+        }
+        A2UITextNode(m_nodeHandle).setFontFamily(fontFamily);
     }
 
     // opacity

@@ -22,13 +22,12 @@ English | [中文](README.zh-CN.md)
 
 ---
 
-## What's New in v1.10.0
+## What's New in v1.11.0
 
-> Released on 2026-11-27
+> Released on 2026-12-14
 
-- (iOS) Background images now use the shared `ImageLoader`, so host loaders can apply their caching and cropping policies. Local assets and files require loader support.
-- (iOS) Replacing or clearing a background image or deallocating its component cancels the pending load.
-- (iOS) Fixed a crash when laying out cells in horizontal Lists.
+- (HarmonyOS) Fixed `Text` and `RichText` not following the system theme font by default.
+- (HarmonyOS) Fixed the system font not being restored when `font-family` is dynamically set to `"system"` or `null`.
 
 ---
 

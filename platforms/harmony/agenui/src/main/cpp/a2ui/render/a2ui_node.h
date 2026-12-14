@@ -606,7 +606,11 @@ public:
 
     void setFontFamily(const std::string& fontFamily) {
         const std::string resolvedFontFamily = normalizeHarmonyFontFamily(fontFamily);
-        ArkUI_AttributeItem item = {nullptr, 0, resolvedFontFamily.c_str()};
+        // Empty string means follow the system default / theme font (see hm_font_utils.h).
+        const char* family = resolvedFontFamily.empty()
+            ? harmonyThemeFontFamily()
+            : resolvedFontFamily.c_str();
+        ArkUI_AttributeItem item = {nullptr, 0, family};
         g_nodeAPI->setAttribute(m_nodeHandle, NODE_FONT_FAMILY, &item);
     }
 
