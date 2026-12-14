@@ -213,7 +213,7 @@ float TextComponent::applyFontStyles(const nlohmann::json& styles) {
     }
     node.setFontWeight(weight);
 
-    // font-family: absent leaves ArkUI native default, matching iOS "system".
+    // Always sync font-family on update so "system" or null resets to system font.
     {
         std::string fontFamily;
         if (styles.find("font-family") != styles.end() && styles["font-family"].is_string()) {
@@ -221,9 +221,7 @@ float TextComponent::applyFontStyles(const nlohmann::json& styles) {
         } else if (styles.find("fontFamily") != styles.end() && styles["fontFamily"].is_string()) {
             fontFamily = styles["fontFamily"].get<std::string>();
         }
-        if (!fontFamily.empty()) {
-            node.setFontFamily(fontFamily);
-        }
+        node.setFontFamily(fontFamily);
     }
 
     return size;

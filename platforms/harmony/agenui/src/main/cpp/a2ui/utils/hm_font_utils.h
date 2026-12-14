@@ -36,15 +36,21 @@ inline const std::string& harmonyDefaultFontFamily() {
     return HmGenericFontResolver::instance().defaultFamily();
 }
 
+/// System theme font family name for ArkUI C-API NODE_FONT_FAMILY.
+inline const char* harmonyThemeFontFamily() {
+    return "OhosThemeFont";
+}
+
 inline std::string resolveGenericHarmonyFamily(const std::string& lower) {
     return HmGenericFontResolver::instance().resolve(lower);
 }
 
-/// Resolve a CSS font-family value (may contain comma-separated fallback list)
-/// through generic names, FontRegistry, then transparent passthrough to ArkUI.
+/// Resolve a CSS font-family value (supports comma-separated fallback list).
+/// Returns "" when text should follow the system default / theme font.
 inline std::string resolveHarmonyFontFamily(const std::string& rawFamily) {
     if (rawFamily.empty()) {
-        return harmonyDefaultFontFamily();
+        // Empty string means follow the system default / theme font (see doc above).
+        return {};
     }
 
     std::string lastCandidate;
@@ -56,30 +62,29 @@ inline std::string resolveHarmonyFontFamily(const std::string& rawFamily) {
 
         std::string lower = toLowerAscii(name);
 
-        // 1. Generic family map (CSS keywords: monospace, serif, etc.)
+        // 0. "system" means follow the system default / theme font.
+        if (lower == "system") {
+            return {};
+        }
+
+        // 1. CSS generic family
         std::string generic = resolveGenericHarmonyFamily(lower);
         if (!generic.empty()) {
             return generic;
         }
 
-        // 2. FontRegistry lookup (custom registered fonts)
+        // 2. Registered custom font in FontRegistry 
         std::string registered = FontRegistry::instance().resolve(name);
         if (!registered.empty()) {
             return registered;
         }
 
-        // 3. Save as last candidate for transparent passthrough.
-        //    System fonts like "HarmonyOS Sans Mono" or "Noto Serif" are
-        //    neither CSS keywords nor in FontRegistry — save the original
-        //    name (not lower-cased) so ArkUI can resolve the system font.
+        // 3. Save as passthrough candidate
         lastCandidate = name;
     }
 
-    // Pass through the last candidate to let ArkUI resolve system fonts.
-    if (!lastCandidate.empty()) {
-        return lastCandidate;
-    }
-    return harmonyDefaultFontFamily();
+    // If the list has no valid item, lastCandidate is "" (follow system theme font).
+    return lastCandidate;
 }
 
 /// Legacy API kept for backward compatibility — callers that only need

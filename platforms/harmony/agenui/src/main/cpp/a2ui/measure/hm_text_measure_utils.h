@@ -419,7 +419,11 @@ private:
                         if (first == "color" && !second.empty()) {
 
                         } else if ("face" == first && !second.empty()) {
-                            sub_span.style.fontFamilies.push_back(a2ui::normalizeHarmonyFontFamily(second));
+                            const std::string resolvedFace = a2ui::normalizeHarmonyFontFamily(second);
+                            if (!resolvedFace.empty()) {
+                                // Empty string means follow the system default / theme font (see hm_font_utils.h).
+                                sub_span.style.fontFamilies.push_back(resolvedFace);
+                            }
                         } else if ("size" == first && !second.empty()) {
                             std::string token_value = second;
                             if (second.find("@") != std::string::npos) {
@@ -553,10 +557,11 @@ private:
         textStyle.textOverflow = param.textOverflow;
         textStyle.fontWeight = param.fontWeight;
         if (param.fontFamily && strlen(param.fontFamily) > 0) {
-            textStyle.fontFamilies.push_back(a2ui::normalizeHarmonyFontFamily(param.fontFamily));
-        }
-        if (textStyle.fontFamilies.empty()) {
-            textStyle.fontFamilies.push_back(a2ui::harmonyDefaultFontFamily());
+            // Keep fontFamilies empty when no explicit font is set; do NOT fill "HarmonyOS Sans".
+            const std::string resolved = a2ui::normalizeHarmonyFontFamily(param.fontFamily);
+            if (!resolved.empty()) {
+                textStyle.fontFamilies.push_back(resolved);
+            }
         }
         textStyle.letterSpacing = param.letter_spacing;
         return textStyle;

@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-14
+
+### Bug Fixes
+
+- (HarmonyOS) Fixed `Text` and `RichText` failing to follow the system theme font when `font-family` is unspecified, aligning default font behavior across measurement and rendering.
+- (HarmonyOS) Fixed `Text` and `RichText` retaining the previous custom font when `font-family` is dynamically set to `"system"` or `null`.
+
+---
+
 ## [1.10.0] - 2026-11-27
 
 ### Features

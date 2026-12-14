@@ -1,3 +1,3 @@
 #pragma once
 
-#define AGENUI_VERSION "1.10.0"
+#define AGENUI_VERSION "1.11.0"
