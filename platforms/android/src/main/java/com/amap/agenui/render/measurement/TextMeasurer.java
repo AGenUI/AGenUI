@@ -14,6 +14,8 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.TypedValue;
 
+import com.amap.agenui.AGenUI;
+import com.amap.agenui.EdgeInsetsValue;
 import com.amap.agenui.render.style.StyleHelper;
 import com.amap.agenui.render.style.TextDirectionSupport;
 
@@ -145,11 +147,13 @@ public final class TextMeasurer {
             CharSequence text = richText
                     ? extractRichText(root)
                     : extractPlainText(root);
+            float effectiveMaxWidth = resolveEffectiveMaxWidth(
+                    context, styles, maxWidth, widthMode, pageDirection);
             return measureTextValue(
                     context,
                     text,
                     styles,
-                    maxWidth,
+                    effectiveMaxWidth,
                     widthMode,
                     maxHeight,
                     heightMode,
@@ -474,6 +478,83 @@ public final class TextMeasurer {
             default:
                 return Math.max(desiredSizePx, 0);
         }
+    }
+
+    /**
+     * Aligns Yoga's content-width constraint with the actual TextView content width at render time:
+     * reconstructs borderBox (content + raw A2UI padding + border), rounds to whole A2UI matching
+     * Yoga (EXACTLY: ceil, AT_MOST: floor), converts to integer px, and subtracts rounded padding px.
+     */
+    static float resolveEffectiveMaxWidth(Context context,
+                                          JSONObject styles,
+                                          float maxWidthA2ui,
+                                          int widthMode,
+                                          int pageDirection) {
+        if (context == null
+                || (widthMode != MeasurementSupport.MODE_EXACTLY && widthMode != MeasurementSupport.MODE_AT_MOST)
+                || Float.isNaN(maxWidthA2ui) || Float.isInfinite(maxWidthA2ui) || maxWidthA2ui <= 0f) {
+            return maxWidthA2ui;
+        }
+        Map<String, Object> styleMap = toMap(styles);
+        float[] pad = resolveHorizontalPaddingA2ui(styleMap, pageDirection);
+        float border = parseA2uiLength(styleMap == null ? null : styleMap.get("border-width"));
+        float borderBoxA2ui = maxWidthA2ui + pad[0] + pad[1] + border * 2f;
+        double nearest = Math.rint(borderBoxA2ui);
+        double ulpTolerance = Math.ulp(borderBoxA2ui) * 4.0; // a few float additions at most
+        int borderBoxRoundedA2ui = Math.abs(borderBoxA2ui - nearest) <= ulpTolerance
+                ? (int) nearest
+                : (int) (widthMode == MeasurementSupport.MODE_EXACTLY
+                        ? Math.ceil(borderBoxA2ui) : Math.floor(borderBoxA2ui));
+        int contentWidthPx = Math.max(
+                StyleHelper.standardUnitToPx(context, borderBoxRoundedA2ui)
+                        - StyleHelper.standardUnitToPx(context, pad[0])
+                        - StyleHelper.standardUnitToPx(context, pad[1]), 0);
+        return StyleHelper.pxToA2ui(context, contentWidthPx);
+    }
+
+    private static float[] resolveHorizontalPaddingA2ui(Map<String, Object> styles, int pageDirection) {
+        float[] lr = {0f, 0f};
+        if (styles == null || styles.isEmpty()) {
+            return lr;
+        }
+        boolean rtl = TextDirectionSupport.isRtl(pageDirection);
+        applyPaddingShorthand(styles.get("padding"), false, rtl, lr);
+        if (styles.containsKey("padding-left")) lr[0] = parseA2uiLength(styles.get("padding-left"));
+        if (styles.containsKey("padding-right")) lr[1] = parseA2uiLength(styles.get("padding-right"));
+        applyPaddingShorthand(styles.get("padding-inline"), true, rtl, lr);
+        if (styles.get("padding-inline-start") != null) {
+            lr[rtl ? 1 : 0] = parseA2uiLength(styles.get("padding-inline-start"));
+        }
+        if (styles.get("padding-inline-end") != null) {
+            lr[rtl ? 0 : 1] = parseA2uiLength(styles.get("padding-inline-end"));
+        }
+        return lr;
+    }
+
+    private static void applyPaddingShorthand(Object raw, boolean inline, boolean rtl, float[] lr) {
+        if (raw == null) return;
+        String shorthand = String.valueOf(raw).trim();
+        if (shorthand.isEmpty() || shorthand.equalsIgnoreCase("null")) return;
+        EdgeInsetsValue insets = inline
+                ? AGenUI.nativeParseInlineEdgeInsets(shorthand, rtl)
+                : AGenUI.nativeParseEdgeInsets(shorthand);
+        if (insets != null) {
+            lr[0] = resolveSideA2ui(insets.left);
+            lr[1] = resolveSideA2ui(insets.right);
+        }
+    }
+
+    private static float resolveSideA2ui(EdgeInsetsValue.EdgeInsetSide side) {
+        if (side == null || side.isCalc) return 0f;
+        return side.unit == EdgeInsetsValue.EdgeInsetSide.UNIT_PX ? Math.max(side.value, 0f) : 0f;
+    }
+
+    private static float parseA2uiLength(Object value) {
+        Float parsed = MeasurementSupport.parseA2uiDimension(value);
+        if (parsed == null || Float.isNaN(parsed) || Float.isInfinite(parsed)) {
+            return 0f;
+        }
+        return Math.max(parsed, 0f);
     }
 
     private static int resolveConstraintPx(Context context, float maxSize) {
